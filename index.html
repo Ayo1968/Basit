@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+--bg:#0a0e1a;--surface:#111827;--border:#1e293b;
+--blue:#2563eb;--blue-glow:#3b82f6;--green:#10b981;
+--amber:#f59e0b;--red:#ef4444;--white:#f8fafc;--muted:#64748b;
+--base-blue:#0052ff;--base-glow:#1d6fff;
+}
+body{background:var(--bg);color:var(--white);font-family:'Share Tech Mono',monospace;min-height:600px;display:flex;flex-direction:column;align-items:center;padding:16px;overflow-x:hidden}
+h2.sr-only{position:absolute;width:1px;height:1px;clip:rect(0,0,0,0);overflow:hidden}
+.header{width:100%;max-width:560px;display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.logo{font-family:'Orbitron',monospace;font-weight:900;font-size:18px;letter-spacing:2px;color:var(--white)}
+.logo span{color:var(--base-blue)}
+.wallet-btn{background:var(--base-blue);color:#fff;border:none;border-radius:8px;padding:8px 16px;font-family:'Share Tech Mono',monospace;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:8px;transition:all 0.2s}
+.wallet-btn:hover{background:var(--base-glow);transform:translateY(-1px)}
+.wallet-btn.connected{background:#0d1b3e;border:1px solid var(--base-blue);color:var(--base-blue)}
+.wallet-addr{font-size:11px;color:var(--base-blue);font-family:'Share Tech Mono',monospace}
+.game-wrap{position:relative;width:100%;max-width:560px}
+canvas{display:block;width:100%;border:1px solid var(--border);border-radius:12px;background:#060a12;image-rendering:pixelated}
+.hud{display:flex;justify-content:space-between;margin-bottom:10px;max-width:560px;width:100%}
+.hud-box{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 14px;font-size:12px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;min-width:80px}
+.hud-val{font-family:'Orbitron',monospace;font-size:16px;color:var(--white);font-weight:700}
+.hud-val.green{color:var(--green)}
+.controls{display:flex;gap:10px;margin-top:12px;max-width:560px;width:100%;justify-content:center}
+.ctrl-btn{background:var(--surface);border:1px solid var(--border);border-radius:8px;color:var(--white);font-family:'Share Tech Mono',monospace;font-size:12px;padding:8px 20px;cursor:pointer;transition:all 0.15s}
+.ctrl-btn:hover{background:#1e293b;border-color:#334155}
+.ctrl-btn.primary{background:var(--blue);border-color:var(--blue-glow);color:#fff}
+.ctrl-btn.primary:hover{background:var(--blue-glow)}
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(6,10,18,0.88);border-radius:12px;gap:12px;z-index:10}
+.overlay h3{font-family:'Orbitron',monospace;font-size:22px;font-weight:900;letter-spacing:2px}
+.overlay p{color:var(--muted);font-size:13px;text-align:center;max-width:280px;line-height:1.6}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,0.7);display:flex;align-items:center;justify-content:center;z-index:100}
+.modal-box{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:28px 32px;max-width:360px;width:90%;display:flex;flex-direction:column;gap:16px}
+.modal-box h4{font-family:'Orbitron',monospace;font-size:16px;font-weight:700;color:var(--white)}
+.modal-box p{font-size:12px;color:var(--muted);line-height:1.7}
+.modal-box .row{display:flex;justify-content:space-between;font-size:12px;padding:8px 0;border-bottom:1px solid var(--border)}
+.modal-box .row:last-of-type{border:none}
+.modal-box .row span:first-child{color:var(--muted)}
+.modal-box .row span:last-child{color:var(--white)}
+.modal-actions{display:flex;gap:10px;margin-top:4px}
+.modal-actions button{flex:1;padding:10px;border-radius:8px;font-family:'Share Tech Mono',monospace;font-size:12px;cursor:pointer;border:1px solid var(--border);background:var(--surface);color:var(--white);transition:all 0.15s}
+.modal-actions .approve{background:var(--base-blue);border-color:var(--base-blue);color:#fff}
+.modal-actions .approve:hover{background:var(--base-glow)}
+.tx-status{display:flex;align-items:center;gap:8px;font-size:12px;padding:8px 12px;border-radius:8px;background:#0d1b2a;border:1px solid #1d4ed8;color:#93c5fd}
+.tx-dot{width:8px;height:8px;border-radius:50%;background:var(--green);animation:pulse 1.2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+.hidden{display:none!important}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#10b981;color:#fff;font-size:12px;font-family:'Share Tech Mono',monospace;padding:10px 20px;border-radius:8px;z-index:200;animation:slideUp 0.3s ease}
+@keyframes slideUp{from{opacity:0;transform:translateX(-50%) translateY(10px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+.base-badge{display:inline-flex;align-items:center;gap:6px;background:#0d1b3e;border:1px solid var(--base-blue);border-radius:6px;padding:4px 10px;font-size:11px;color:var(--base-blue)}
+</style>
+</head>
+<body>
+<h2 class="sr-only">Snake game with Base blockchain wallet integration</h2>
+
+<div class="header">
+  <div class="logo">SNAKE<span>.BASE</span></div>
+  <button class="wallet-btn" id="walletBtn" onclick="connectWallet()">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M19 7h-1V6a3 3 0 0 0-3-3H5a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-8a3 3 0 0 0-3-3zm-9 9H8v-2h2v2zm6 0h-4v-2h4v2zm0-4H8V8h8v4z"/></svg>
+    Connect Wallet
+  </button>
+</div>
+
+<div class="hud">
+  <div class="hud-box">
+    <span>SCORE</span>
+    <span class="hud-val green" id="scoreVal">0</span>
+  </div>
+  <div class="hud-box">
+    <span>HIGH SCORE</span>
+    <span class="hud-val" id="highVal">0</span>
+  </div>
+  <div class="hud-box">
+    <span>LEVEL</span>
+    <span class="hud-val" id="levelVal">1</span>
+  </div>
+  <div class="hud-box">
+    <span>ON-CHAIN</span>
+    <span class="hud-val green" id="chainVal">0</span>
+  </div>
+</div>
+
+<div class="game-wrap">
+  <canvas id="gameCanvas" width="560" height="420"></canvas>
+  <div class="overlay" id="startOverlay">
+    <h3>SNAKE<span style="color:var(--base-blue)">.BASE</span></h3>
+    <p>Play Snake on Base network. Connect your wallet to submit scores on-chain and earn rewards.</p>
+    <div class="base-badge">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10"/></svg>
+      Base Network
+    </div>
+    <button class="ctrl-btn primary" onclick="startGame()">START GAME</button>
+    <p style="font-size:11px">Arrow keys or WASD to move</p>
+  </div>
+  <div class="overlay hidden" id="deathOverlay">
+    <h3 style="color:var(--red)">GAME OVER</h3>
+    <p id="deathMsg">You scored <span id="finalScore" style="color:var(--green)">0</span> points!</p>
+    <button class="ctrl-btn primary" id="submitBtn" onclick="showScoreModal()" disabled>SUBMIT SCORE ON-CHAIN</button>
+    <button class="ctrl-btn" onclick="startGame()">PLAY AGAIN</button>
+  </div>
+</div>
+
+<div class="controls">
+  <button class="ctrl-btn" onclick="togglePause()">PAUSE</button>
+  <button class="ctrl-btn primary" onclick="startGame()">RESTART</button>
+</div>
+
+<div class="modal hidden" id="connectModal">
+  <div class="modal-box">
+    <h4>Connect Wallet</h4>
+    <p>Connect your wallet to submit scores to the Base blockchain and compete on the global leaderboard.</p>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <button onclick="mockConnect('MetaMask')" style="background:#f6851b;border:none;border-radius:8px;color:#fff;padding:12px;font-family:'Share Tech Mono',monospace;font-size:13px;cursor:pointer">MetaMask</button>
+      <button onclick="mockConnect('Coinbase Wallet')" style="background:var(--base-blue);border:none;border-radius:8px;color:#fff;padding:12px;font-family:'Share Tech Mono',monospace;font-size:13px;cursor:pointer">Coinbase Wallet</button>
+      <button onclick="mockConnect('WalletConnect')" style="background:#3b99fc;border:none;border-radius:8px;color:#fff;padding:12px;font-family:'Share Tech Mono',monospace;font-size:13px;cursor:pointer">WalletConnect</button>
+    </div>
+    <div class="modal-actions">
+      <button onclick="closeModal('connectModal')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal hidden" id="scoreModal">
+  <div class="modal-box">
+    <h4>Submit Score to Base</h4>
+    <p>Sign this transaction to record your score on the Base blockchain.</p>
+    <div class="row"><span>Network</span><span>Base Mainnet</span></div>
+    <div class="row"><span>Contract</span><span style="color:var(--base-blue)">0x742d...f44e</span></div>
+    <div class="row"><span>Function</span><span>submitScore(uint256)</span></div>
+    <div class="row"><span>Score</span><span id="modalScore" style="color:var(--green)">0</span></div>
+    <div class="row"><span>Est. Gas</span><span>~0.000042 ETH</span></div>
+    <div class="row"><span>From</span><span id="modalAddr" style="color:var(--base-blue)">—</span></div>
+    <div class="modal-actions">
+      <button onclick="closeModal('scoreModal')">Reject</button>
+      <button class="approve" onclick="approveTransaction()">Approve & Sign</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal hidden" id="txModal">
+  <div class="modal-box">
+    <h4>Transaction Submitted</h4>
+    <div class="tx-status">
+      <div class="tx-dot"></div>
+      <span>Broadcasting to Base network...</span>
+    </div>
+    <div class="row"><span>Tx Hash</span><span id="txHash" style="color:var(--base-blue);font-size:11px">—</span></div>
+    <div class="row"><span>Status</span><span id="txStatus">Pending</span></div>
+    <div class="row"><span>Block</span><span id="txBlock">—</span></div>
+    <p style="font-size:11px;margin-top:4px">Your score has been recorded on Base. View on <span style="color:var(--base-blue);cursor:pointer" onclick="openBaseScan()">Basescan</span></p>
+    <div class="modal-actions">
+      <button onclick="confirmTx()" style="background:var(--green);border-color:var(--green);color:#fff">Done</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const COLS = 28, ROWS = 21, CELL = 20;
+let snake, dir, nextDir, food, score, highScore=0, gameLoop, paused=false, alive=false;
+let wallet = null, chainScore = 0;
+
+function startGame(){
+  document.getElementById('startOverlay').classList.add('hidden');
+  document.getElementById('deathOverlay').classList.add('hidden');
+  snake = [{x:14,y:10},{x:13,y:10},{x:12,y:10}];
+  dir = {x:1,y:0}; nextDir = {x:1,y:0};
+  score = 0; alive = true; paused = false;
+  placeFood();
+  updateHUD();
+  clearInterval(gameLoop);
+  gameLoop = setInterval(tick, 130);
+}
+
+function placeFood(){
+  let pos;
+  do { pos = {x:Math.floor(Math.random()*COLS), y:Math.floor(Math.random()*ROWS)}; }
+  while(snake.some(s=>s.x===pos.x&&s.y===pos.y));
+  food = pos;
+}
+
+function tick(){
+  if(paused||!alive) return;
+  dir = nextDir;
+  const head = {x:snake[0].x+dir.x, y:snake[0].y+dir.y};
+  if(head.x<0||head.x>=COLS||head.y<0||head.y>=ROWS||snake.some(s=>s.x===head.x&&s.y===head.y)){
+    alive=false; clearInterval(gameLoop); showDeath(); return;
+  }
+  snake.unshift(head);
+  if(head.x===food.x&&head.y===food.y){
+    score+=10; if(score>highScore)highScore=score; placeFood(); updateHUD();
+  } else { snake.pop(); }
+  draw();
+}
+
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle='#060a12'; ctx.fillRect(0,0,canvas.width,canvas.height);
+  for(let x=0;x<COLS;x++) for(let y=0;y<ROWS;y++){
+    if((x+y)%2===0){ctx.fillStyle='rgba(255,255,255,0.015)';ctx.fillRect(x*CELL,y*CELL,CELL,CELL);}
+  }
+  snake.forEach((s,i)=>{
+    const isHead = i===0;
+    const t = i/snake.length;
+    if(isHead){
+      ctx.fillStyle='#10b981';
+    } else {
+      const r=Math.round(16*(1-t)+10*t), g=Math.round(185*(1-t)+100*t), b=Math.round(130*(1-t)+50*t);
+      ctx.fillStyle=`rgb(${r},${g},${b})`;
+    }
+    ctx.beginPath();
+    ctx.roundRect(s.x*CELL+2,s.y*CELL+2,CELL-4,CELL-4,isHead?5:3);
+    ctx.fill();
+    if(isHead){
+      ctx.fillStyle='#0a0e1a';
+      const ex=dir.x===0?3:5, ey=dir.y===0?3:5;
+      ctx.fillRect(s.x*CELL+ex,s.y*CELL+ey,3,3);
+      ctx.fillRect(s.x*CELL+CELL-ex-3,s.y*CELL+ey,3,3);
+    }
+  });
+  const pulse = 0.7+0.3*Math.sin(Date.now()/300);
+  ctx.fillStyle=`rgba(37,99,235,${pulse})`;
+  ctx.beginPath(); ctx.arc(food.x*CELL+CELL/2,food.y*CELL+CELL/2,CELL/2-3,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,0.9)';
+  ctx.font='bold 10px Share Tech Mono';
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText('Ξ',food.x*CELL+CELL/2,food.y*CELL+CELL/2);
+}
+
+function updateHUD(){
+  document.getElementById('scoreVal').textContent=score;
+  document.getElementById('highVal').textContent=highScore;
+  document.getElementById('levelVal').textContent=Math.floor(score/50)+1;
+  document.getElementById('chainVal').textContent=chainScore;
+}
+
+function showDeath(){
+  draw();
+  document.getElementById('finalScore').textContent=score;
+  document.getElementById('deathOverlay').classList.remove('hidden');
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = !wallet;
+  btn.textContent = wallet ? 'SUBMIT SCORE ON-CHAIN' : 'CONNECT WALLET TO SUBMIT';
+}
+
+function togglePause(){paused=!paused;}
+
+function connectWallet(){
+  if(wallet){showToast('Wallet already connected');return;}
+  document.getElementById('connectModal').classList.remove('hidden');
+}
+
+function mockConnect(name){
+  const chars='0123456789abcdef';
+  let addr='0x';
+  for(let i=0;i<4;i++) addr+=chars[Math.floor(Math.random()*16)];
+  addr+='...';
+  for(let i=0;i<4;i++) addr+=chars[Math.floor(Math.random()*16)];
+  wallet={name,address:addr,full:'0x'+[...Array(40)].map(()=>chars[Math.floor(Math.random()*16)]).join('')};
+  closeModal('connectModal');
+  const btn=document.getElementById('walletBtn');
+  btn.classList.add('connected');
+  btn.innerHTML=`<svg width="10" height="10" viewBox="0 0 10 10"><circle cx="5" cy="5" r="5" fill="#10b981"/></svg> ${wallet.address}`;
+  showToast(`Connected: ${name} on Base`);
+  if(!alive) document.getElementById('submitBtn').disabled=false;
+}
+
+function closeModal(id){document.getElementById(id).classList.add('hidden');}
+
+function showScoreModal(){
+  if(!wallet){showToast('Connect wallet first');return;}
+  document.getElementById('modalScore').textContent=score;
+  document.getElementById('modalAddr').textContent=wallet.address;
+  document.getElementById('scoreModal').classList.remove('hidden');
+}
+
+function approveTransaction(){
+  closeModal('scoreModal');
+  const chars='0123456789abcdef';
+  const hash='0x'+[...Array(64)].map(()=>chars[Math.floor(Math.random()*16)]).join('');
+  document.getElementById('txHash').textContent=hash.slice(0,20)+'...'+hash.slice(-8);
+  document.getElementById('txStatus').textContent='Pending';
+  document.getElementById('txBlock').textContent='—';
+  document.getElementById('txModal').classList.remove('hidden');
+  setTimeout(()=>{
+    document.getElementById('txStatus').textContent='Confirmed';
+    document.getElementById('txStatus').style.color='var(--green)';
+    document.getElementById('txBlock').textContent='#'+(14200000+Math.floor(Math.random()*9999));
+    document.querySelector('#txModal .tx-dot').style.background='var(--green)';
+    document.querySelector('#txModal .tx-dot').style.animation='none';
+    document.querySelector('#txModal p span:first-child').textContent='Score confirmed on Base!';
+  },2200);
+}
+
+function confirmTx(){
+  closeModal('txModal');
+  chainScore+=score;
+  updateHUD();
+  document.getElementById('txStatus').style.color='';
+  showToast('Score recorded on Base!');
+}
+
+function openBaseScan(){showToast('Opening Basescan...');}
+
+function showToast(msg){
+  const t=document.createElement('div');
+  t.className='toast'; t.textContent=msg;
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(),2500);
+}
+
+document.addEventListener('keydown',e=>{
+  const map={ArrowUp:{x:0,y:-1},ArrowDown:{x:0,y:1},ArrowLeft:{x:-1,y:0},ArrowRight:{x:1,y:0},
+    w:{x:0,y:-1},s:{x:0,y:1},a:{x:-1,y:0},d:{x:1,y:0}};
+  if(map[e.key]){
+    const nd=map[e.key];
+    if(nd.x!==-dir.x||nd.y!==-dir.y) nextDir=nd;
+    e.preventDefault();
+  }
+});
+
+ctx.fillStyle='#060a12'; ctx.fillRect(0,0,canvas.width,canvas.height);
+for(let x=0;x<COLS;x++) for(let y=0;y<ROWS;y++){
+  if((x+y)%2===0){ctx.fillStyle='rgba(255,255,255,0.015)';ctx.fillRect(x*CELL,y*CELL,CELL,CELL);}
+}
+</script>
+</body>
+</html>
